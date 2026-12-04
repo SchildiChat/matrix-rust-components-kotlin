@@ -675,6 +675,8 @@ internal object IntegrityCheckingUniffiLib {
         uniffiCheckContractApiVersion(this)
         uniffiCheckApiChecksums(this)
     }
+
+    internal fun ensureInitialized() = Unit
     external fun uniffi_ruma_events_checksum_func_ephemeral_room_event_type_from_string(
     ): Int
     external fun uniffi_ruma_events_checksum_func_global_account_data_event_type_from_string(
@@ -707,6 +709,8 @@ internal object UniffiLib {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "ruma_events"))
         
     }
+
+    internal fun ensureInitialized() = Unit
     external fun uniffi_ruma_events_fn_clone_privatestring(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_ruma_events_fn_free_privatestring(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -927,10 +931,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
  * @suppress
  */
 public fun uniffiEnsureInitialized() {
-    IntegrityCheckingUniffiLib
-    // UniffiLib() initialized as objects are used, but we still need to explicitly
-    // reference it so initialization across crates works as expected.
-    UniffiLib
+    // Call arbitrary methods on IntegrityCheckingUniffiLib and UniffiLib to ensure that
+    // their init blocks run. This ensures initialization across crates works as expected.
+    IntegrityCheckingUniffiLib.ensureInitialized()
+    UniffiLib.ensureInitialized()
 }
 
 // Async support
@@ -3235,6 +3239,12 @@ public object FfiConverterTypeRoomAccountDataEventType : FfiConverterRustBuffer<
 sealed class StateEventType: Disposable  {
     
     /**
+     * com.beeper.room_features
+     */
+    object BeeperRoomFeatures : StateEventType()
+    
+    
+    /**
      * m.bridge
      */
     object Bridge : StateEventType()
@@ -3475,6 +3485,8 @@ sealed class StateEventType: Disposable  {
     @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
     override fun destroy() {
         when(this) {
+            is StateEventType.BeeperRoomFeatures -> {// Nothing to destroy
+            }
             is StateEventType.Bridge -> {// Nothing to destroy
             }
             is StateEventType.PolicyRuleRoom -> {// Nothing to destroy
@@ -3586,36 +3598,37 @@ sealed class StateEventType: Disposable  {
 public object FfiConverterTypeStateEventType : FfiConverterRustBuffer<StateEventType>{
     override fun read(buf: ByteBuffer): StateEventType {
         return when(buf.getInt()) {
-            1 -> StateEventType.Bridge
-            2 -> StateEventType.PolicyRuleRoom
-            3 -> StateEventType.PolicyRuleServer
-            4 -> StateEventType.PolicyRuleUser
-            5 -> StateEventType.RoomAvatar
-            6 -> StateEventType.RoomCanonicalAlias
-            7 -> StateEventType.RoomCreate
-            8 -> StateEventType.RoomEncryption
-            9 -> StateEventType.RoomGuestAccess
-            10 -> StateEventType.RoomHistoryVisibility
-            11 -> StateEventType.RoomImagePack
-            12 -> StateEventType.RoomJoinRules
-            13 -> StateEventType.RoomLanguage
-            14 -> StateEventType.RoomMember
-            15 -> StateEventType.RoomName
-            16 -> StateEventType.RoomPinnedEvents
-            17 -> StateEventType.RoomPolicy
-            18 -> StateEventType.RoomPowerLevels
-            19 -> StateEventType.RoomRetention
-            20 -> StateEventType.RoomServerAcl
-            21 -> StateEventType.RoomThirdPartyInvite
-            22 -> StateEventType.RoomTombstone
-            23 -> StateEventType.RoomTopic
-            24 -> StateEventType.SpaceChild
-            25 -> StateEventType.SpaceParent
-            26 -> StateEventType.SpaceCatchAll
-            27 -> StateEventType.BeaconInfo
-            28 -> StateEventType.CallMember
-            29 -> StateEventType.MemberHints
-            30 -> StateEventType.Custom(
+            1 -> StateEventType.BeeperRoomFeatures
+            2 -> StateEventType.Bridge
+            3 -> StateEventType.PolicyRuleRoom
+            4 -> StateEventType.PolicyRuleServer
+            5 -> StateEventType.PolicyRuleUser
+            6 -> StateEventType.RoomAvatar
+            7 -> StateEventType.RoomCanonicalAlias
+            8 -> StateEventType.RoomCreate
+            9 -> StateEventType.RoomEncryption
+            10 -> StateEventType.RoomGuestAccess
+            11 -> StateEventType.RoomHistoryVisibility
+            12 -> StateEventType.RoomImagePack
+            13 -> StateEventType.RoomJoinRules
+            14 -> StateEventType.RoomLanguage
+            15 -> StateEventType.RoomMember
+            16 -> StateEventType.RoomName
+            17 -> StateEventType.RoomPinnedEvents
+            18 -> StateEventType.RoomPolicy
+            19 -> StateEventType.RoomPowerLevels
+            20 -> StateEventType.RoomRetention
+            21 -> StateEventType.RoomServerAcl
+            22 -> StateEventType.RoomThirdPartyInvite
+            23 -> StateEventType.RoomTombstone
+            24 -> StateEventType.RoomTopic
+            25 -> StateEventType.SpaceChild
+            26 -> StateEventType.SpaceParent
+            27 -> StateEventType.SpaceCatchAll
+            28 -> StateEventType.BeaconInfo
+            29 -> StateEventType.CallMember
+            30 -> StateEventType.MemberHints
+            31 -> StateEventType.Custom(
                 FfiConverterTypePrivOwnedStr.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -3623,6 +3636,12 @@ public object FfiConverterTypeStateEventType : FfiConverterRustBuffer<StateEvent
     }
 
     override fun allocationSize(value: StateEventType): ULong = when(value) {
+        is StateEventType.BeeperRoomFeatures -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is StateEventType.Bridge -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -3808,124 +3827,128 @@ public object FfiConverterTypeStateEventType : FfiConverterRustBuffer<StateEvent
 
     override fun write(value: StateEventType, buf: ByteBuffer) {
         when(value) {
-            is StateEventType.Bridge -> {
+            is StateEventType.BeeperRoomFeatures -> {
                 buf.putInt(1)
                 Unit
             }
-            is StateEventType.PolicyRuleRoom -> {
+            is StateEventType.Bridge -> {
                 buf.putInt(2)
                 Unit
             }
-            is StateEventType.PolicyRuleServer -> {
+            is StateEventType.PolicyRuleRoom -> {
                 buf.putInt(3)
                 Unit
             }
-            is StateEventType.PolicyRuleUser -> {
+            is StateEventType.PolicyRuleServer -> {
                 buf.putInt(4)
                 Unit
             }
-            is StateEventType.RoomAvatar -> {
+            is StateEventType.PolicyRuleUser -> {
                 buf.putInt(5)
                 Unit
             }
-            is StateEventType.RoomCanonicalAlias -> {
+            is StateEventType.RoomAvatar -> {
                 buf.putInt(6)
                 Unit
             }
-            is StateEventType.RoomCreate -> {
+            is StateEventType.RoomCanonicalAlias -> {
                 buf.putInt(7)
                 Unit
             }
-            is StateEventType.RoomEncryption -> {
+            is StateEventType.RoomCreate -> {
                 buf.putInt(8)
                 Unit
             }
-            is StateEventType.RoomGuestAccess -> {
+            is StateEventType.RoomEncryption -> {
                 buf.putInt(9)
                 Unit
             }
-            is StateEventType.RoomHistoryVisibility -> {
+            is StateEventType.RoomGuestAccess -> {
                 buf.putInt(10)
                 Unit
             }
-            is StateEventType.RoomImagePack -> {
+            is StateEventType.RoomHistoryVisibility -> {
                 buf.putInt(11)
                 Unit
             }
-            is StateEventType.RoomJoinRules -> {
+            is StateEventType.RoomImagePack -> {
                 buf.putInt(12)
                 Unit
             }
-            is StateEventType.RoomLanguage -> {
+            is StateEventType.RoomJoinRules -> {
                 buf.putInt(13)
                 Unit
             }
-            is StateEventType.RoomMember -> {
+            is StateEventType.RoomLanguage -> {
                 buf.putInt(14)
                 Unit
             }
-            is StateEventType.RoomName -> {
+            is StateEventType.RoomMember -> {
                 buf.putInt(15)
                 Unit
             }
-            is StateEventType.RoomPinnedEvents -> {
+            is StateEventType.RoomName -> {
                 buf.putInt(16)
                 Unit
             }
-            is StateEventType.RoomPolicy -> {
+            is StateEventType.RoomPinnedEvents -> {
                 buf.putInt(17)
                 Unit
             }
-            is StateEventType.RoomPowerLevels -> {
+            is StateEventType.RoomPolicy -> {
                 buf.putInt(18)
                 Unit
             }
-            is StateEventType.RoomRetention -> {
+            is StateEventType.RoomPowerLevels -> {
                 buf.putInt(19)
                 Unit
             }
-            is StateEventType.RoomServerAcl -> {
+            is StateEventType.RoomRetention -> {
                 buf.putInt(20)
                 Unit
             }
-            is StateEventType.RoomThirdPartyInvite -> {
+            is StateEventType.RoomServerAcl -> {
                 buf.putInt(21)
                 Unit
             }
-            is StateEventType.RoomTombstone -> {
+            is StateEventType.RoomThirdPartyInvite -> {
                 buf.putInt(22)
                 Unit
             }
-            is StateEventType.RoomTopic -> {
+            is StateEventType.RoomTombstone -> {
                 buf.putInt(23)
                 Unit
             }
-            is StateEventType.SpaceChild -> {
+            is StateEventType.RoomTopic -> {
                 buf.putInt(24)
                 Unit
             }
-            is StateEventType.SpaceParent -> {
+            is StateEventType.SpaceChild -> {
                 buf.putInt(25)
                 Unit
             }
-            is StateEventType.SpaceCatchAll -> {
+            is StateEventType.SpaceParent -> {
                 buf.putInt(26)
                 Unit
             }
-            is StateEventType.BeaconInfo -> {
+            is StateEventType.SpaceCatchAll -> {
                 buf.putInt(27)
                 Unit
             }
-            is StateEventType.CallMember -> {
+            is StateEventType.BeaconInfo -> {
                 buf.putInt(28)
                 Unit
             }
-            is StateEventType.MemberHints -> {
+            is StateEventType.CallMember -> {
                 buf.putInt(29)
                 Unit
             }
-            is StateEventType.Custom -> {
+            is StateEventType.MemberHints -> {
                 buf.putInt(30)
+                Unit
+            }
+            is StateEventType.Custom -> {
+                buf.putInt(31)
                 FfiConverterTypePrivOwnedStr.write(value.v1, buf)
                 Unit
             }
@@ -4228,6 +4251,12 @@ sealed class TimelineEventType: Disposable  {
      * This variant can also be deserialized from the `m.rtc.decline` type.
      */
     object RtcDecline : TimelineEventType()
+    
+    
+    /**
+     * com.beeper.room_features
+     */
+    object BeeperRoomFeatures : TimelineEventType()
     
     
     /**
@@ -4549,6 +4578,8 @@ sealed class TimelineEventType: Disposable  {
             }
             is TimelineEventType.RtcDecline -> {// Nothing to destroy
             }
+            is TimelineEventType.BeeperRoomFeatures -> {// Nothing to destroy
+            }
             is TimelineEventType.Bridge -> {// Nothing to destroy
             }
             is TimelineEventType.PolicyRuleRoom -> {// Nothing to destroy
@@ -4699,36 +4730,37 @@ public object FfiConverterTypeTimelineEventType : FfiConverterRustBuffer<Timelin
             37 -> TimelineEventType.CallNotify
             38 -> TimelineEventType.RtcNotification
             39 -> TimelineEventType.RtcDecline
-            40 -> TimelineEventType.Bridge
-            41 -> TimelineEventType.PolicyRuleRoom
-            42 -> TimelineEventType.PolicyRuleServer
-            43 -> TimelineEventType.PolicyRuleUser
-            44 -> TimelineEventType.RoomAvatar
-            45 -> TimelineEventType.RoomCanonicalAlias
-            46 -> TimelineEventType.RoomCreate
-            47 -> TimelineEventType.RoomEncryption
-            48 -> TimelineEventType.RoomGuestAccess
-            49 -> TimelineEventType.RoomHistoryVisibility
-            50 -> TimelineEventType.RoomImagePack
-            51 -> TimelineEventType.RoomJoinRules
-            52 -> TimelineEventType.RoomLanguage
-            53 -> TimelineEventType.RoomMember
-            54 -> TimelineEventType.RoomName
-            55 -> TimelineEventType.RoomPinnedEvents
-            56 -> TimelineEventType.RoomPolicy
-            57 -> TimelineEventType.RoomPowerLevels
-            58 -> TimelineEventType.RoomRetention
-            59 -> TimelineEventType.RoomServerAcl
-            60 -> TimelineEventType.RoomThirdPartyInvite
-            61 -> TimelineEventType.RoomTombstone
-            62 -> TimelineEventType.RoomTopic
-            63 -> TimelineEventType.SpaceChild
-            64 -> TimelineEventType.SpaceParent
-            65 -> TimelineEventType.SpaceCatchAll
-            66 -> TimelineEventType.BeaconInfo
-            67 -> TimelineEventType.CallMember
-            68 -> TimelineEventType.MemberHints
-            69 -> TimelineEventType.Custom(
+            40 -> TimelineEventType.BeeperRoomFeatures
+            41 -> TimelineEventType.Bridge
+            42 -> TimelineEventType.PolicyRuleRoom
+            43 -> TimelineEventType.PolicyRuleServer
+            44 -> TimelineEventType.PolicyRuleUser
+            45 -> TimelineEventType.RoomAvatar
+            46 -> TimelineEventType.RoomCanonicalAlias
+            47 -> TimelineEventType.RoomCreate
+            48 -> TimelineEventType.RoomEncryption
+            49 -> TimelineEventType.RoomGuestAccess
+            50 -> TimelineEventType.RoomHistoryVisibility
+            51 -> TimelineEventType.RoomImagePack
+            52 -> TimelineEventType.RoomJoinRules
+            53 -> TimelineEventType.RoomLanguage
+            54 -> TimelineEventType.RoomMember
+            55 -> TimelineEventType.RoomName
+            56 -> TimelineEventType.RoomPinnedEvents
+            57 -> TimelineEventType.RoomPolicy
+            58 -> TimelineEventType.RoomPowerLevels
+            59 -> TimelineEventType.RoomRetention
+            60 -> TimelineEventType.RoomServerAcl
+            61 -> TimelineEventType.RoomThirdPartyInvite
+            62 -> TimelineEventType.RoomTombstone
+            63 -> TimelineEventType.RoomTopic
+            64 -> TimelineEventType.SpaceChild
+            65 -> TimelineEventType.SpaceParent
+            66 -> TimelineEventType.SpaceCatchAll
+            67 -> TimelineEventType.BeaconInfo
+            68 -> TimelineEventType.CallMember
+            69 -> TimelineEventType.MemberHints
+            70 -> TimelineEventType.Custom(
                 FfiConverterTypePrivOwnedStr.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -4965,6 +4997,12 @@ public object FfiConverterTypeTimelineEventType : FfiConverterRustBuffer<Timelin
             )
         }
         is TimelineEventType.RtcDecline -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is TimelineEventType.BeeperRoomFeatures -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -5311,124 +5349,128 @@ public object FfiConverterTypeTimelineEventType : FfiConverterRustBuffer<Timelin
                 buf.putInt(39)
                 Unit
             }
-            is TimelineEventType.Bridge -> {
+            is TimelineEventType.BeeperRoomFeatures -> {
                 buf.putInt(40)
                 Unit
             }
-            is TimelineEventType.PolicyRuleRoom -> {
+            is TimelineEventType.Bridge -> {
                 buf.putInt(41)
                 Unit
             }
-            is TimelineEventType.PolicyRuleServer -> {
+            is TimelineEventType.PolicyRuleRoom -> {
                 buf.putInt(42)
                 Unit
             }
-            is TimelineEventType.PolicyRuleUser -> {
+            is TimelineEventType.PolicyRuleServer -> {
                 buf.putInt(43)
                 Unit
             }
-            is TimelineEventType.RoomAvatar -> {
+            is TimelineEventType.PolicyRuleUser -> {
                 buf.putInt(44)
                 Unit
             }
-            is TimelineEventType.RoomCanonicalAlias -> {
+            is TimelineEventType.RoomAvatar -> {
                 buf.putInt(45)
                 Unit
             }
-            is TimelineEventType.RoomCreate -> {
+            is TimelineEventType.RoomCanonicalAlias -> {
                 buf.putInt(46)
                 Unit
             }
-            is TimelineEventType.RoomEncryption -> {
+            is TimelineEventType.RoomCreate -> {
                 buf.putInt(47)
                 Unit
             }
-            is TimelineEventType.RoomGuestAccess -> {
+            is TimelineEventType.RoomEncryption -> {
                 buf.putInt(48)
                 Unit
             }
-            is TimelineEventType.RoomHistoryVisibility -> {
+            is TimelineEventType.RoomGuestAccess -> {
                 buf.putInt(49)
                 Unit
             }
-            is TimelineEventType.RoomImagePack -> {
+            is TimelineEventType.RoomHistoryVisibility -> {
                 buf.putInt(50)
                 Unit
             }
-            is TimelineEventType.RoomJoinRules -> {
+            is TimelineEventType.RoomImagePack -> {
                 buf.putInt(51)
                 Unit
             }
-            is TimelineEventType.RoomLanguage -> {
+            is TimelineEventType.RoomJoinRules -> {
                 buf.putInt(52)
                 Unit
             }
-            is TimelineEventType.RoomMember -> {
+            is TimelineEventType.RoomLanguage -> {
                 buf.putInt(53)
                 Unit
             }
-            is TimelineEventType.RoomName -> {
+            is TimelineEventType.RoomMember -> {
                 buf.putInt(54)
                 Unit
             }
-            is TimelineEventType.RoomPinnedEvents -> {
+            is TimelineEventType.RoomName -> {
                 buf.putInt(55)
                 Unit
             }
-            is TimelineEventType.RoomPolicy -> {
+            is TimelineEventType.RoomPinnedEvents -> {
                 buf.putInt(56)
                 Unit
             }
-            is TimelineEventType.RoomPowerLevels -> {
+            is TimelineEventType.RoomPolicy -> {
                 buf.putInt(57)
                 Unit
             }
-            is TimelineEventType.RoomRetention -> {
+            is TimelineEventType.RoomPowerLevels -> {
                 buf.putInt(58)
                 Unit
             }
-            is TimelineEventType.RoomServerAcl -> {
+            is TimelineEventType.RoomRetention -> {
                 buf.putInt(59)
                 Unit
             }
-            is TimelineEventType.RoomThirdPartyInvite -> {
+            is TimelineEventType.RoomServerAcl -> {
                 buf.putInt(60)
                 Unit
             }
-            is TimelineEventType.RoomTombstone -> {
+            is TimelineEventType.RoomThirdPartyInvite -> {
                 buf.putInt(61)
                 Unit
             }
-            is TimelineEventType.RoomTopic -> {
+            is TimelineEventType.RoomTombstone -> {
                 buf.putInt(62)
                 Unit
             }
-            is TimelineEventType.SpaceChild -> {
+            is TimelineEventType.RoomTopic -> {
                 buf.putInt(63)
                 Unit
             }
-            is TimelineEventType.SpaceParent -> {
+            is TimelineEventType.SpaceChild -> {
                 buf.putInt(64)
                 Unit
             }
-            is TimelineEventType.SpaceCatchAll -> {
+            is TimelineEventType.SpaceParent -> {
                 buf.putInt(65)
                 Unit
             }
-            is TimelineEventType.BeaconInfo -> {
+            is TimelineEventType.SpaceCatchAll -> {
                 buf.putInt(66)
                 Unit
             }
-            is TimelineEventType.CallMember -> {
+            is TimelineEventType.BeaconInfo -> {
                 buf.putInt(67)
                 Unit
             }
-            is TimelineEventType.MemberHints -> {
+            is TimelineEventType.CallMember -> {
                 buf.putInt(68)
                 Unit
             }
-            is TimelineEventType.Custom -> {
+            is TimelineEventType.MemberHints -> {
                 buf.putInt(69)
+                Unit
+            }
+            is TimelineEventType.Custom -> {
+                buf.putInt(70)
                 FfiConverterTypePrivOwnedStr.write(value.v1, buf)
                 Unit
             }
